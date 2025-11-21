@@ -80,11 +80,24 @@ export default function AdminDashboard() {
     defaultValues: { name: "", title: "", bio: "", imageUrl: "", order: "0" },
   });
 
+  const [speakerImageFile, setSpeakerImageFile] = useState<File | null>(null);
+
   const addSpeakerMutation = useMutation({
-    mutationFn: (data: any) => apiRequest("POST", "/api/speakers", data),
+    mutationFn: async (formData: any) => {
+      let imageUrl = formData.imageUrl;
+      if (speakerImageFile) {
+        imageUrl = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = (e) => resolve(e.target?.result);
+          reader.readAsDataURL(speakerImageFile);
+        });
+      }
+      return apiRequest("POST", "/api/speakers", { ...formData, imageUrl });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/speakers"] });
       setIsAddSpeakerOpen(false);
+      setSpeakerImageFile(null);
       speakerForm.reset();
       toast({ title: "Speaker added successfully" });
     },
@@ -106,14 +119,18 @@ export default function AdminDashboard() {
 
       <div className="container mx-auto px-6 py-8">
         <Tabs defaultValue="registrations" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-3 max-w-2xl">
+          <TabsList className="grid w-full grid-cols-4 max-w-3xl">
             <TabsTrigger value="registrations" data-testid="tab-registrations">
               <Users className="h-4 w-4 mr-2" />
               Registrations
             </TabsTrigger>
+            <TabsTrigger value="analytics" data-testid="tab-analytics">
+              <MessageSquare className="h-4 w-4 mr-2" />
+              Analytics
+            </TabsTrigger>
             <TabsTrigger value="support" data-testid="tab-support">
               <MessageSquare className="h-4 w-4 mr-2" />
-              Support Tickets
+              Support
             </TabsTrigger>
             <TabsTrigger value="speakers" data-testid="tab-speakers">
               <Mic className="h-4 w-4 mr-2" />
@@ -123,6 +140,24 @@ export default function AdminDashboard() {
 
           <TabsContent value="registrations">
             <Card className="p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold">Registrations ({registrations?.length || 0})</h2>
+                <Button onClick={() => {
+                  if (!registrations) return;
+                  const csv = [
+                    ["Name", "Email", "Phone", "College", "Year", "Department", "Status", "Date"].join(","),
+                    ...registrations.map(r => [r.name, r.email, r.phone, r.college, r.year, r.department, r.paymentStatus, r.createdAt].map(v => `"${v}"`).join(","))
+                  ].join("\n");
+                  const blob = new Blob([csv], { type: "text/csv" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `registrations-${new Date().toISOString().split('T')[0]}.csv`;
+                  a.click();
+                }} data-testid="button-export-registrations">
+                  Download CSV
+                </Button>
+              </div>
               <h2 className="text-2xl font-bold mb-6">Event Registrations ({registrations?.length || 0})</h2>
               {loadingRegistrations ? (
                 <div className="space-y-2">
