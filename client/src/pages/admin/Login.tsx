@@ -16,8 +16,8 @@ export default function AdminLogin() {
 
   const form = useForm({
     defaultValues: {
-      username: "",
-      password: "",
+      username: "cmr",
+      password:  "cmr@2026",
     },
   });
 
